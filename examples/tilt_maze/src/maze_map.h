@@ -18,12 +18,22 @@
 
 #define MAZE_PLATFORM_X     50
 #define MAZE_PLATFORM_Y     50
-#define MAZE_PLATFORM_W    700
-#define MAZE_PLATFORM_H    500
+#define MAZE_PLATFORM_W    750  /* 700 * MAZE_SCALE */
+#define MAZE_PLATFORM_H    536  /* 500 * MAZE_SCALE, rounded */
 
-#define MAZE_BALL_RADIUS    14.0f
-#define MAZE_START_X       100.0f
-#define MAZE_START_Y       110.0f
+/*
+ * The maze was designed on a 700x500 platform. MAZE_SCALE enlarges every map
+ * coordinate and length around the platform origin, so rendering, physics and
+ * game rules stay consistent when the field size changes.
+ */
+#define MAZE_SCALE          (15.0f / 14.0f)
+#define MAZE_MAP_X(x)       (MAZE_PLATFORM_X + (((x) - MAZE_PLATFORM_X) * MAZE_SCALE))
+#define MAZE_MAP_Y(y)       (MAZE_PLATFORM_Y + (((y) - MAZE_PLATFORM_Y) * MAZE_SCALE))
+#define MAZE_MAP_LENGTH(v)  ((v) * MAZE_SCALE)
+
+#define MAZE_BALL_RADIUS    MAZE_MAP_LENGTH(14.0f)
+#define MAZE_START_X        MAZE_MAP_X(100.0f)
+#define MAZE_START_Y        MAZE_MAP_Y(110.0f)
 
 #define MAZE_MAX_WALL_PTS   24
 

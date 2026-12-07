@@ -7,42 +7,42 @@
 #include <zephyr/sys/util.h>
 
 static const maze_rect_t perimeter_walls[] = {
-	{ MAZE_PLATFORM_X, MAZE_PLATFORM_Y, MAZE_PLATFORM_W, 20 },
-	{ MAZE_PLATFORM_X, MAZE_PLATFORM_Y + MAZE_PLATFORM_H - 20, MAZE_PLATFORM_W, 20 },
-	{ MAZE_PLATFORM_X, MAZE_PLATFORM_Y, 20, MAZE_PLATFORM_H },
-	{ MAZE_PLATFORM_X + MAZE_PLATFORM_W - 20, MAZE_PLATFORM_Y, 20, MAZE_PLATFORM_H },
+	{ MAZE_PLATFORM_X, MAZE_PLATFORM_Y, MAZE_PLATFORM_W, MAZE_MAP_LENGTH(20) },
+	{ MAZE_PLATFORM_X, MAZE_PLATFORM_Y + MAZE_PLATFORM_H - MAZE_MAP_LENGTH(20), MAZE_PLATFORM_W, MAZE_MAP_LENGTH(20) },
+	{ MAZE_PLATFORM_X, MAZE_PLATFORM_Y, MAZE_MAP_LENGTH(20), MAZE_PLATFORM_H },
+	{ MAZE_PLATFORM_X + MAZE_PLATFORM_W - MAZE_MAP_LENGTH(20), MAZE_PLATFORM_Y, MAZE_MAP_LENGTH(20), MAZE_PLATFORM_H },
 };
 
 #define N_MAZE_WALLS 10
 static maze_wall_path_t internal_walls[N_MAZE_WALLS];
 
 static const maze_hole_t trap_pits[] = {
-	{ 214, 91,  17 },
-	{ 337, 125, 17 },
-	{ 359, 215, 17 },
-	{ 110, 253, 17 },
-	{ 210, 302, 17 },
-	{ 535, 264, 17 },
-	{ 643, 273, 17 },
-	{ 702, 348, 17 },
-	{ 121, 440, 17 },
-	{ 263, 377, 17 },
+	{ MAZE_MAP_X(214), MAZE_MAP_Y(91),  MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(337), MAZE_MAP_Y(125), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(359), MAZE_MAP_Y(215), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(110), MAZE_MAP_Y(253), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(210), MAZE_MAP_Y(302), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(535), MAZE_MAP_Y(264), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(643), MAZE_MAP_Y(273), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(702), MAZE_MAP_Y(348), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(121), MAZE_MAP_Y(440), MAZE_MAP_LENGTH(17) },
+	{ MAZE_MAP_X(263), MAZE_MAP_Y(377), MAZE_MAP_LENGTH(17) },
 };
 
-static const maze_hole_t exit_goal = { 685, 490, 20 };
+static const maze_hole_t exit_goal = { MAZE_MAP_X(685), MAZE_MAP_Y(490), MAZE_MAP_LENGTH(20) };
 
 static void path_add(maze_wall_path_t *p, float x, float y)
 {
 	if (p->n < MAZE_MAX_WALL_PTS) {
-		p->pts[p->n].x = x;
-		p->pts[p->n].y = y;
+		p->pts[p->n].x = MAZE_MAP_X(x);
+		p->pts[p->n].y = MAZE_MAP_Y(y);
 		p->n++;
 	}
 }
 
 void maze_map_init(void)
 {
-	float hw = 10.0f;
+	float hw = MAZE_MAP_LENGTH(10.0f);
 	int i = 0;
 
 	internal_walls[i].n = 0;
@@ -92,19 +92,19 @@ void maze_map_init(void)
 	i++;
 
 	internal_walls[i].n = 0;
-	internal_walls[i].half_w = 9.0f;
+	internal_walls[i].half_w = MAZE_MAP_LENGTH(9.0f);
 	path_add(&internal_walls[i], 490, 70);
 	path_add(&internal_walls[i], 490, 105);
 	i++;
 
 	internal_walls[i].n = 0;
-	internal_walls[i].half_w = 9.0f;
+	internal_walls[i].half_w = MAZE_MAP_LENGTH(9.0f);
 	path_add(&internal_walls[i], 570, 152);
 	path_add(&internal_walls[i], 570, 117);
 	i++;
 
 	internal_walls[i].n = 0;
-	internal_walls[i].half_w = 9.0f;
+	internal_walls[i].half_w = MAZE_MAP_LENGTH(9.0f);
 	path_add(&internal_walls[i], 650, 70);
 	path_add(&internal_walls[i], 650, 105);
 	i++;
