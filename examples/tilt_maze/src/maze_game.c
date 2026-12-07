@@ -15,7 +15,9 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/printk.h>
+#include <errno.h>
 #include <math.h>
+#include <string.h>
 
 #if defined(CONFIG_SHELL)
 #include <zephyr/shell/shell.h>
@@ -25,6 +27,7 @@
 #define GAME_PRIO           5
 #define GAME_PERIOD_MS      16
 #define DEBOUNCE_LOCKOUT_MS 400
+#define DEFAULT_PLAYER_NAME "PLAYER"
 
 static K_THREAD_STACK_DEFINE(game_stack, GAME_STACK);
 static struct k_thread game_thread;
@@ -35,6 +38,42 @@ static uint32_t play_start_ms;
 static atomic_t time_ms = ATOMIC_INIT(0);
 static atomic_t best_time_ms = ATOMIC_INIT(0);
 static atomic_t new_best = ATOMIC_INIT(0);
+
+/*
+ * Player name and leaderboard are written by the shell thread (name) and the
+ * game thread (scores), and read by the UI thread. score_lock protects both.
+ * leaderboard_rev changes on every insert so readers can skip redundant work.
+ */
+static struct k_spinlock score_lock;
+static char player_name[MAZE_PLAYER_NAME_MAX + 1] = DEFAULT_PLAYER_NAME;
+static maze_score_entry_t leaderboard[MAZE_LEADERBOARD_MAX];
+static size_t leaderboard_count;
+static atomic_t leaderboard_rev = ATOMIC_INIT(0);
+
+/* Insert a finish time in ascending order; drop it if the table is full and it is too slow. */
+static void leaderboard_insert(uint32_t finish_ms)
+{
+	K_SPINLOCK(&score_lock) {
+		size_t pos = 0;
+
+		while (pos < leaderboard_count && leaderboard[pos].time_ms <= finish_ms) {
+			pos++;
+		}
+		if (pos >= MAZE_LEADERBOARD_MAX) {
+			K_SPINLOCK_BREAK;
+		}
+		if (leaderboard_count < MAZE_LEADERBOARD_MAX) {
+			leaderboard_count++;
+		}
+		for (size_t i = leaderboard_count - 1; i > pos; i--) {
+			leaderboard[i] = leaderboard[i - 1];
+		}
+
+		memcpy(leaderboard[pos].name, player_name, sizeof(player_name));
+		leaderboard[pos].time_ms = finish_ms;
+		atomic_inc(&leaderboard_rev);
+	}
+}
 
 void maze_game_init(void)
 {
@@ -117,6 +156,65 @@ bool maze_game_is_new_best(void)
 	return atomic_get(&new_best) != 0;
 }
 
+void maze_game_get_player_name(char *buf, size_t sz)
+{
+	if (!buf || sz == 0) {
+		return;
+	}
+
+	K_SPINLOCK(&score_lock) {
+		strncpy(buf, player_name, sz - 1);
+		buf[sz - 1] = '\0';
+	}
+}
+
+bool maze_game_set_player_name(const char *name)
+{
+	size_t len;
+
+	if (!name) {
+		return false;
+	}
+
+	len = strnlen(name, MAZE_PLAYER_NAME_MAX + 1);
+	if (len == 0 || len > MAZE_PLAYER_NAME_MAX) {
+		return false;
+	}
+
+	/* Printable ASCII only: the UI font has no glyphs for anything else. */
+	for (size_t i = 0; i < len; i++) {
+		if (name[i] < 0x20 || name[i] > 0x7E) {
+			return false;
+		}
+	}
+
+	K_SPINLOCK(&score_lock) {
+		memset(player_name, 0, sizeof(player_name));
+		memcpy(player_name, name, len);
+	}
+	return true;
+}
+
+size_t maze_game_get_leaderboard(maze_score_entry_t *entries, size_t max_entries)
+{
+	size_t count = 0;
+
+	if (!entries || max_entries == 0) {
+		return 0;
+	}
+
+	K_SPINLOCK(&score_lock) {
+		count = MIN(leaderboard_count, max_entries);
+		memcpy(entries, leaderboard, count * sizeof(leaderboard[0]));
+	}
+	return count;
+}
+
+uint32_t maze_game_get_leaderboard_rev(void)
+{
+	return (uint32_t)atomic_get(&leaderboard_rev);
+}
+
 static void game_step(uint32_t now)
 {
 	maze_state_t st = (maze_state_t)atomic_get(&current_state);
@@ -162,6 +260,7 @@ static void game_step(uint32_t now)
 
 	if (sqrtf(gx * gx + gy * gy) < goal->r) {
 		uint32_t current_best = (uint32_t)atomic_get(&best_time_ms);
+		leaderboard_insert(elapsed);
 		if (current_best == 0 || elapsed < current_best) {
 			atomic_set(&best_time_ms, (atomic_val_t)elapsed);
 			atomic_set(&new_best, 1);
@@ -199,6 +298,48 @@ void maze_game_start(void)
 }
 
 #if defined(CONFIG_SHELL)
+static int cmd_maze_name(const struct shell *sh, size_t argc, char **argv)
+{
+	char current[MAZE_PLAYER_NAME_MAX + 1];
+
+	if (argc == 1) {
+		maze_game_get_player_name(current, sizeof(current));
+		shell_print(sh, "[maze] player name: %s", current);
+		return 0;
+	}
+
+	if (!maze_game_set_player_name(argv[1])) {
+		shell_error(sh, "[maze] invalid name, use 1-%d printable ASCII characters",
+			    MAZE_PLAYER_NAME_MAX);
+		return -EINVAL;
+	}
+
+	shell_print(sh, "[maze] player name set to %s", argv[1]);
+	return 0;
+}
+
+static int cmd_maze_leaderboard(const struct shell *sh, size_t argc, char **argv)
+{
+	maze_score_entry_t entries[MAZE_LEADERBOARD_MAX];
+	size_t count;
+
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+
+	count = maze_game_get_leaderboard(entries, MAZE_LEADERBOARD_MAX);
+	shell_print(sh, "[maze] leaderboard:");
+	if (count == 0) {
+		shell_print(sh, "  (empty)");
+		return 0;
+	}
+
+	for (size_t i = 0; i < count; i++) {
+		shell_print(sh, "  %2u. %-16s %u.%03u s", (unsigned)(i + 1), entries[i].name,
+			    entries[i].time_ms / 1000U, entries[i].time_ms % 1000U);
+	}
+	return 0;
+}
+
 static int cmd_maze_button(const struct shell *sh, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc); ARG_UNUSED(argv);
@@ -216,6 +357,9 @@ static int cmd_maze_long_button(const struct shell *sh, size_t argc, char **argv
 }
 
 SHELL_STATIC_SUBCMD_SET_CREATE(maze_cmds,
+	SHELL_CMD_ARG(name, NULL, "Show the player name, or set it: maze name <name>",
+		      cmd_maze_name, 1, 1),
+	SHELL_CMD(leaderboard, NULL, "Show the leaderboard", cmd_maze_leaderboard),
 	SHELL_CMD(button, NULL, "Trigger button short press", cmd_maze_button),
 	SHELL_CMD(long_button, NULL, "Trigger button long press", cmd_maze_long_button),
 	SHELL_SUBCMD_SET_END
