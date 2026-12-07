@@ -51,12 +51,12 @@ void maze_physics_init(void)
 
 	cpBody *static_body = cpSpaceGetStaticBody(space);
 
-	/* 1. Perimeter Boundaries (inner edges: X: 70..730, Y: 70..530) */
+	/* 1. Perimeter Boundaries (inner edges of the walls, design coordinates 70..730 x 70..530) */
 	struct { cpVect a, b; } perim_segs[] = {
-		{ cpv(70, 70),   cpv(730, 70) },  /* Top */
-		{ cpv(70, 530),  cpv(730, 530) }, /* Bottom */
-		{ cpv(70, 70),   cpv(70, 530) },  /* Left */
-		{ cpv(730, 70),  cpv(730, 530) }, /* Right */
+		{ cpv(MAZE_MAP_X(70),  MAZE_MAP_Y(70)),  cpv(MAZE_MAP_X(730), MAZE_MAP_Y(70)) },  /* Top */
+		{ cpv(MAZE_MAP_X(70),  MAZE_MAP_Y(530)), cpv(MAZE_MAP_X(730), MAZE_MAP_Y(530)) }, /* Bottom */
+		{ cpv(MAZE_MAP_X(70),  MAZE_MAP_Y(70)),  cpv(MAZE_MAP_X(70),  MAZE_MAP_Y(530)) }, /* Left */
+		{ cpv(MAZE_MAP_X(730), MAZE_MAP_Y(70)),  cpv(MAZE_MAP_X(730), MAZE_MAP_Y(530)) }, /* Right */
 	};
 
 	for (size_t i = 0; i < ARRAY_SIZE(perim_segs); i++) {
