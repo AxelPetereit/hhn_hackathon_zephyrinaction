@@ -18,8 +18,8 @@
 
 #define MAZE_PLATFORM_X     50
 #define MAZE_PLATFORM_Y     50
-#define MAZE_PLATFORM_W    750
-#define MAZE_PLATFORM_H    536
+#define MAZE_PLATFORM_W    750  /* 700 * MAZE_SCALE */
+#define MAZE_PLATFORM_H    536  /* 500 * MAZE_SCALE, rounded */
 
 /*
  * The maze was designed on a 700x500 platform. MAZE_SCALE enlarges every map

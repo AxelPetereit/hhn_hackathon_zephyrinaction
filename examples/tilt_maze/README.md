@@ -72,9 +72,10 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 sudo ./setup/linux/flash.sh --device /dev/sdX --payload examples/tilt_maze/payload.bin
 ```
 
-Both scripts refuse system disks, check the payload before writing and verify
-it afterwards. You still have to confirm the target disk yourself, so check the
-disk number or device name twice.
+Both scripts refuse system disks and check the payload magic before writing;
+the Windows script also reads the data back to verify it. You still have to
+confirm the target disk yourself, so check the disk number or device name
+twice.
 
 Insert the card, connect HDMI, the sensor and the button, and power the board.
 
@@ -248,7 +249,8 @@ print the filtered tilt on the console.
 
 The logos are pre-scaled, uncompressed LVGL images, so the firmware needs no
 PNG decoder. The source files are in `assets/`. To regenerate the C files
-(requires Python with Pillow), run from this directory:
+(requires Python 3.10 or newer and Pillow 9.1 or newer), run from this
+directory:
 
 ```bash
 python tools/png_to_lvgl_argb.py assets/logo_microchip.png img_logo_microchip src --width 220

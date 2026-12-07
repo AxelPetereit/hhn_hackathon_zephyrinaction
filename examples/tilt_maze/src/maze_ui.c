@@ -128,7 +128,6 @@ static lv_obj_t *board_label(const char *text, const lv_font_t *font, uint32_t c
 	return lbl;
 }
 
-
 static void maze_ui_init(void)
 {
 	lv_obj_t *scr = lv_screen_active();
