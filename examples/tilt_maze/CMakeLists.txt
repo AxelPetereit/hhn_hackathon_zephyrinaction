@@ -30,6 +30,8 @@ target_sources(app PRIVATE
     src/img_player.c
     src/img_title_top.c
     src/img_title_bot.c
+    src/img_logo_microchip.c
+    src/img_logo_zephyr.c
     ${DRIVERS}/vdma_disp/vdma_disp.c
     ${DRIVERS}/hdmi_fb/hdmi_fb.c
 )
